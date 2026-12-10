@@ -1,0 +1,29 @@
+name: chess-agent
+
+services:
+  backend:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Sous Windows, les modifications de fichiers d'un volume monté ne sont pas notifiées
+      # au conteneur : le rechargement à chaud doit scruter les fichiers (polling).
+      WATCHFILES_FORCE_POLLING: "true"
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      # Dev : le code local est monté dans le conteneur, uvicorn redémarre à chaque modification
+      - ./app:/app/app
+      - backend-logs:/app/logs
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/healthcheck', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  backend-logs:
